@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pages of Us</title>
+  <meta name="description" content="Pages of Us — interactive flipbook." />
+  <meta name="theme-color" content="#7c2238" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pages of Us" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c2238'/%3E%3Cpath d='M32 47s-15-9.2-15-19.6C17 21.8 21.3 18 26.2 18c3 0 5.8 1.6 5.8 4.2 0-2.6 2.8-4.2 5.8-4.2 4.9 0 9.2 3.8 9.2 9.4C47 37.8 32 47 32 47z' fill='%23fceef2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-1: #3a1420;
+      --bg-2: #18090e;
+      --cover-bg: #581829;
+      --paper-bg: #f8e7ec;
+      --spine-edge: #6f1f34;
+      --rose-gold: #eab3c2;
+      --rose-accent: #c8647f;
+      --ink-light: #fff3f6;
+      --book-w: min(92vw, 410px, calc(76vh * 0.65));
+      --book-w: min(92vw, 410px, calc(76dvh * 0.65));
+      --book-h: calc(var(--book-w) * 1.538);
+      --flip-ms: 680ms;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 24%, rgba(235, 146, 174, 0.2), transparent 56%),
+        radial-gradient(circle at 18% 82%, rgba(145, 39, 68, 0.28), transparent 48%),
+        linear-gradient(155deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      color: var(--ink-light);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+
+    /* Ambient floating sparkles */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .ambient span {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 206, 221, 0.45);
+      box-shadow: 0 0 10px rgba(255, 206, 221, 0.7);
+      animation: drift var(--d, 11s) ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      from { transform: translateY(10px) translateX(-6px) scale(0.75); opacity: 0.2; }
+      to   { transform: translateY(-28px) translateX(10px) scale(1.25); opacity: 0.8; }
+    }
+
+    /* Main Shell */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        12px
+        max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Top bar */
+    .top-bar {
+      width: var(--book-w);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 34px;
+      flex-shrink: 0;
+    }
+    .brand-mini {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+      font-size: 20px;
+      letter-spacing: 0.02em;
+      color: #fde8ee;
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 224, 234, 0.26);
+      background: rgba(255, 235, 241, 0.1);
+      color: #fff3f6;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .icon-btn:active { transform: scale(0.92); background: rgba(255, 235, 241, 0.22); }
+    .icon-btn svg { width: 16px; height: 16px; display: block; }
+
+    /* Stage */
+    .stage {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .book-frame {
+      position: relative;
+      width: var(--book-w);
+      height: var(--book-h);
+      max-height: 100%;
+      touch-action: pan-y;
+    }
+
+    /* Book backing & stacked page edges */
+    .book-board {
+      position: absolute;
+      inset: -4px -6px -5px -3px;
+      border-radius: 5px 14px 14px 5px;
+      background: linear-gradient(150deg, #7e2138, #4b1222);
+      box-shadow:
+        0 26px 55px rgba(0, 0, 0, 0.6),
+        0 8px 20px rgba(0, 0, 0, 0.36),
+        inset 1px 0 0 rgba(255, 210, 224, 0.24);
+      z-index: 0;
+    }
+    .book-pages-edge {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      right: -5px;
+      width: 8px;
+      border-radius: 0 5px 5px 0;
+      background: repeating-linear-gradient(
+        to right,
+        #f3dde3 0px,
+        #f3dde3 1px,
+        #d4b1bc 1.5px,
+        #fcf1f4 2.5px
+      );
+      box-shadow: inset 2px 0 4px rgba(0, 0, 0, 0.16);
+      z-index: 1;
+    }
+    .book-pages-bottom {
+      position: absolute;
+      left: 2px;
+      right: -2px;
+      bottom: -4px;
+      height: 5px;
+      border-radius: 0 0 8px 4px;
+      background: repeating-linear-gradient(
+        to bottom,
+        #f1dce2 0px,
+        #cfaab5 1.5px,
+        #fbf0f3 2.5px
+      );
+      z-index: 1;
+    }
+
+    /* 3D Book container (NO overflow:hidden here so Safari keeps preserve-3d crisp) */
+    .book {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      perspective: 1850px;
+      -webkit-perspective: 1850px;
+      z-index: 2;
+      cursor: grab;
+    }
+    .book:active { cursor: grabbing; }
+
+    /* Single leaf */
+    .leaf {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      -webkit-transform-origin: left center;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform var(--flip-ms) cubic-bezier(0.22, 0.61, 0.25, 1);
+      will-change: transform;
+      pointer-events: none;
+    }
+    .leaf.dragging { transition: none !important; }
+    .leaf.flipped {
+      transform: rotateY(-180deg);
+      -webkit-transform: rotateY(-180deg);
+    }
+    .leaf.is-current .leaf-front { pointer-events: auto; }
+
+    .leaf-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 4px 12px 12px 4px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .leaf-front {
+      transform: translateZ(0.5px);
+      -webkit-transform: translateZ(0.5px);
+      background: var(--paper-bg);
+      box-shadow:
+        inset 8px 0 16px -10px rgba(60, 18, 30, 0.3),
+        0 1px 3px rgba(0, 0, 0, 0.14);
+    }
+    .leaf-front.is-cover {
+      background: var(--cover-bg);
+      cursor: pointer;
+    }
+
+    .leaf-back {
+      transform: rotateY(180deg) translateZ(0.5px);
+      -webkit-transform: rotateY(180deg) translateZ(0.5px);
+      border-radius: 12px 4px 4px 12px;
+      background: linear-gradient(270deg, #ecd3db 0%, #faeef1 16%, #f4e1e7 100%);
+      box-shadow: inset -12px 0 22px -12px rgba(56, 18, 28, 0.25);
+      align-items: center;
+      justify-content: center;
+      color: rgba(124, 34, 56, 0.22);
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 22px;
+    }
+
+    /* Spine shadow crease along left edge */
+    .spine-crease {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      background: linear-gradient(90deg, rgba(44, 12, 22, 0.32), rgba(44, 12, 22, 0.08) 45%, transparent);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Dynamic lighting shadow while page folds */
+    .fold-shade {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(38, 12, 20, 0.24) 0%,
+        rgba(255, 245, 248, 0.14) 24%,
+        rgba(36, 11, 18, 0.32) 74%,
+        rgba(24, 7, 12, 0.48) 100%
+      );
+      transition: opacity 0.22s ease;
+    }
+    .leaf.dragging .fold-shade { transition: none; }
+
+    /* Full-bleed layout so uploaded collages show 100% uncropped */
+    .fullbleed-page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .fullbleed-media {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .fullbleed-media img,
+    .fullbleed-media video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      display: block;
+    }
+
+    /* Clean fallback if asset isn't uploaded yet */
+    .media-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 8px;
+      color: #6b3042;
+      background: linear-gradient(155deg, #fceef2, #edd2dc);
+    }
+    .is-cover .media-fallback {
+      color: #fceaf0;
+      background: linear-gradient(155deg, #7c2238, #4d1323);
+    }
+    .media-fallback.show { display: flex; }
+    .media-fallback svg { width: 28px; height: 28px; opacity: 0.72; }
+    .media-fallback strong {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-style: italic;
+    }
+    .media-fallback small {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      opacity: 0.85;
+      word-break: break-word;
+    }
+
+    /* ---------- PER-PAGE MUSIC PLAYER (docked beneath image inside page leaf) ---------- */
+    .player-dock {
+      flex-shrink: 0;
+      padding: 6px 8px 7px 11px;
+      background: linear-gradient(180deg, rgba(248, 231, 236, 0.96), #f3dce3);
+      border-top: 1px solid rgba(124, 34, 56, 0.14);
+      position: relative;
+      z-index: 10;
+    }
+    .music-card {
+      background: linear-gradient(135deg, #3e1624, #250c15);
+      color: #fff3f6;
+      border-radius: 11px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 4px 12px rgba(45, 12, 22, 0.24);
+      border: 1px solid rgba(234, 179, 194, 0.24);
+    }
+    .vinyl {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background:
+        radial-gradient(circle, #eab3c2 0 18%, #261218 19% 25%, #12080b 26% 62%, #331720 64% 66%, #12080b 68% 100%);
+      border: 1px solid rgba(255, 222, 232, 0.24);
+      display: grid;
+      place-items: center;
+    }
+    .vinyl::after {
+      content: "♪";
+      font-size: 10px;
+      color: #2b1019;
+      font-weight: 700;
+    }
+    .vinyl.spin { animation: spin 4.2s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .track-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .track-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff5f8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-artist {
+      font-size: 10px;
+      color: rgba(246, 206, 218, 0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .time-txt {
+      font-size: 9px;
+      color: rgba(246, 206, 218, 0.7);
+      font-variant-numeric: tabular-nums;
+      min-width: 24px;
+    }
+    .seek {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 3.5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      cursor: pointer;
+    }
+    .seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #f3c4d1;
+      border: 0;
+    }
+    .seek::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #f3c4d1;
+      border: 0;
+    }
+    .play-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 0;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #f1c0ce, #c8647f);
+      color: #2b0f18;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 3px 9px rgba(0, 0, 0, 0.28);
+    }
+    .play-btn:active { transform: scale(0.92); }
+    .play-btn svg { width: 14px; height: 14px; display: block; }
+
+    /* Bottom navigation bar */
+    .bottom-bar {
+      width: var(--book-w);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .nav-btn {
+      border: 1px solid rgba(255, 224, 234, 0.24);
+      background: rgba(255, 235, 241, 0.09);
+      color: #fff3f6;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, #efb7c6, #c8647f);
+      color: #290e16;
+      border-color: rgba(255, 228, 236, 0.5);
+      font-weight: 600;
+    }
+    .nav-btn:disabled { opacity: 0.3; pointer-events: none; }
+    .nav-btn:active { transform: scale(0.95); }
+    .page-counter {
+      font-size: 11.5px;
+      letter-spacing: 0.11em;
+      color: rgba(253, 232, 238, 0.88);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(255, 235, 241, 0.16);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #c8647f, #f5cbd7);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+    .hint {
+      text-align: center;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
+      color: rgba(253, 232, 238, 0.6);
+    }
+
+    @media (max-height: 670px) {
+      .player-dock { padding: 5px 6px 6px 10px; }
+      .music-card { padding: 6px 8px; }
+      .vinyl { width: 32px; height: 32px; }
+      .play-btn { width: 30px; height: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true" id="ambient"></div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-mini">Pages of Us</div>
+      <button class="icon-btn" id="muteBtn" aria-label="Toggle sound" title="Mute / Unmute">
+        <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+    </header>
+
+    <main class="stage">
+      <div class="book-frame" id="bookFrame">
+        <div class="book-board"></div>
+        <div class="book-pages-edge"></div>
+        <div class="book-pages-bottom"></div>
+        <div class="book" id="book" role="region" aria-label="Pages of Us Flipbook"></div>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <div class="nav-row">
+        <button class="nav-btn" id="prevBtn" aria-label="Previous page">← Prev</button>
+        <div class="page-counter" id="pageCounter">Cover</div>
+        <button class="nav-btn primary" id="nextBtn" aria-label="Next page">Open Book →</button>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="hint" id="hintText">Tap the cover or swipe left to open</div>
+    </footer>
+  </div>
+
+  <audio id="bg-audio" playsinline preload="auto"></audio>
+
+  <script>
+    /* =====================================================================
+       PAGES — Add new pages below Page 1 whenever you're ready!
+       - Cover has `song: null` so NO song plays or shows on the cover.
+       - Every file goes inside ./assets/ with exact lowercase filenames.
+       - `mediaType` can be "image" (.jpg/.png/.gif/.webp) or "video" (.mp4).
+       - `startTime` (seconds) lets you start any song straight at the chorus.
+       ===================================================================== */
+    const PAGES = [
+      {
+        type: "cover",
+        title: "Pages of Us",
+        mediaType: "image",
+        src: "./assets/cover.jpg",
+        alt: "Pages of Us cover",
+        song: null
+      },
+      {
+        type: "fullbleed",
+        title: "Page 1",
+        mediaType: "image",
+        src: "./assets/p1-1.jpg",
+        alt: "Page 1 collage",
+        song: {
+          title: "Maula Mere Maula",
+          artist: "Roop Kumar Rathod",
+          src: "./assets/song1.mp3",
+          startTime: 0
+        }
+      }
+    ];
+
+    /* =====================================================================
+       ENGINE (no edits needed below)
+       ===================================================================== */
+    const ICON_PLAY = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>`;
+    const ICON_PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>`;
+    const ICON_VOL_ON = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>`;
+    const ICON_VOL_OFF = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+    const ICON_IMG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`;
+
+    const bookEl = document.getElementById("book");
+    const bookFrameEl = document.getElementById("bookFrame");
+    const audio = document.getElementById("bg-audio");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const muteBtn = document.getElementById("muteBtn");
+    const muteIcon = document.getElementById("muteIcon");
+    const pageCounter = document.getElementById("pageCounter");
+    const progressFill = document.getElementById("progressFill");
+    const hintText = document.getElementById("hintText");
+
+    let current = 0;
+    let leaves = [];
+    let zTimers = [];
+    let isMuted = false;
+    let isPlaying = false;
+    let activeSrc = "";
+    let trackFailed = false;
+    let pendingStartTime = 0;
+    let isScrubbing = false;
+    let fadeRaf = 0;
+    let audioCtx = null;
+
+    function esc(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[m]);
+    }
+
+    function fmtTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00";
+      const s = Math.floor(sec);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    window.handleMediaError = function (el) {
+      if (!el || el.dataset.failed) return;
+      el.dataset.failed = "1";
+      el.style.display = "none";
+      const fb = el.nextElementSibling;
+      if (fb) fb.classList.add("show");
+    };
+
+    function mediaHTML(page) {
+      const file = (page.src || "").split("/").pop() || "image.jpg";
+      const tag = page.mediaType === "video"
+        ? `<video src="${esc(page.src)}" playsinline muted loop preload="metadata" onerror="handleMediaError(this)"></video>`
+        : `<img src="${esc(page.src)}" alt="${esc(page.alt || page.title || "Pages of Us")}" loading="eager" decoding="async" draggable="false" onerror="handleMediaError(this)" />`;
+      return `
+        <div class="fullbleed-media">
+          ${tag}
+          <div class="media-fallback">
+            ${ICON_IMG}
+            <strong>${esc(page.title || "Pages of Us")}</strong>
+            <small>Upload <b>assets/${esc(file)}</b> to display this page</small>
+          </div>
+        </div>
+      `;
+    }
+
+    function playerHTML(song, idx) {
+      if (!song) return "";
+      return `
+        <div class="player-dock" data-no-flip>
+          <div class="music-card" data-no-flip data-player-page="${idx}">
+            <div class="vinyl" data-role="vinyl"></div>
+            <div class="track-meta">
+              <div class="track-title">${esc(song.title)}</div>
+              <div class="track-artist" data-role="artist">${esc(song.artist)}</div>
+              <div class="seek-row">
+                <span class="time-txt" data-role="cur">0:00</span>
+                <input class="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek track" data-no-flip data-role="seek" />
+                <span class="time-txt" data-role="dur" style="text-align:right">0:00</span>
+              </div>
+            </div>
+            <button class="play-btn" type="button" data-no-flip data-role="toggle" aria-label="Play or pause song">
+              ${ICON_PLAY}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAmbient() {
+      const box = document.getElementById("ambient");
+      const pts = [
+        [8, 18, 9], [86, 14, 12], [22, 76, 10], [74, 82, 13],
+        [45, 8, 11], [92, 52, 8], [6, 56, 14], [62, 92, 9]
+      ];
+      box.innerHTML = pts.map(([x, y, d]) =>
+        `<span style="left:${x}%; top:${y}%; --d:${d}s;"></span>`
+      ).join("");
+    }
+
+    function renderBook() {
+      bookEl.innerHTML = "";
+      leaves = PAGES.map((page, idx) => {
+        const isCover = page.type === "cover";
+        const leaf = document.createElement("div");
+        leaf.className = "leaf";
+        leaf.dataset.index = String(idx);
+        leaf.style.zIndex = String(PAGES.length - idx);
+
+        const front = document.createElement("div");
+        front.className = "leaf-face leaf-front" + (isCover ? " is-cover" : "");
+        front.innerHTML = `
+          <div class="spine-crease"></div>
+          <div class="fullbleed-page">
+            ${mediaHTML(page)}
+            ${isCover ? "" : playerHTML(page.song, idx)}
+          </div>
+          <div class="fold-shade"></div>
+        `;
+
+        const back = document.createElement("div");
+        back.className = "leaf-face leaf-back";
+        back.innerHTML = `<span>Pages of Us</span>`;
+
+        leaf.appendChild(front);
+        leaf.appendChild(back);
+        bookEl.appendChild(leaf);
+        return leaf;
+      });
+
+      /* Bind per-page player controls */
+      bookEl.querySelectorAll(".music-card").forEach(card => {
+        const idx = Number(card.dataset.playerPage);
+        const toggleBtn = card.querySelector('[data-role="toggle"]');
+        const seek = card.querySelector('[data-role="seek"]');
+
+        toggleBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          unlockAudio();
+          if (idx !== current) return;
+          togglePlayPause();
+        });
+
+        seek.addEventListener("pointerdown", () => { isScrubbing = true; });
+        seek.addEventListener("input", () => {
+          if (idx !== current) return;
+          if (isFinite(audio.duration) && audio.duration > 0) {
+            const target = (Number(seek.value) / 100) * audio.duration;
+            const curEl = card.querySelector('[data-role="cur"]');
+            if (curEl) curEl.textContent = fmtTime(target);
+          }
+        });
+        const finishScrub = () => {
+          if (idx === current && isFinite(audio.duration) && audio.duration > 0) {
+            audio.currentTime = (Number(seek.value) / 100) * audio.duration;
+          }
+          isScrubbing = false;
+        };
+        seek.addEventListener("change", finishScrub);
+        seek.addEventListener("pointerup", finishScrub);
+        seek.addEventListener("pointercancel", () => { isScrubbing = false; });
+      });
+    }
+
+    /* ---------------- AUDIO & PAPER RUSTLE ---------------- */
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function playRustle() {
+      if (isMuted || !audioCtx || audioCtx.state !== "running") return;
+      try {
+        const dur = 0.13;
+        const size = Math.floor(audioCtx.sampleRate * dur);
+        const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < size; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / size) * Math.PI);
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(950, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(2200, audioCtx.currentTime + dur);
+        filter.Q.value = 0.9;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start();
+      } catch (_) {}
+    }
+
+    function startFadeIn() {
+      if (fadeRaf) cancelAnimationFrame(fadeRaf);
+      const start = performance.now();
+      const duration = 380;
+      try { audio.volume = 0; } catch (_) { return; }
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        try { audio.volume = p; } catch (_) { return; }
+        if (p < 1 && !audio.paused) fadeRaf = requestAnimationFrame(step);
+      };
+      fadeRaf = requestAnimationFrame(step);
+    }
+
+    function loadAndPlayTrack(idx, fromGesture) {
+      const song = PAGES[idx] && PAGES[idx].song;
+      if (!song || !song.src) {
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        activeSrc = "";
+        trackFailed = false;
+        isPlaying = false;
+        audio.pause();
+        syncPlayerUI();
+        return;
+      }
+
+      const startSec = Number(song.startTime) || 0;
+      const sameFile = audio.getAttribute("src") === song.src && !trackFailed;
+      activeSrc = song.src;
+
+      if (sameFile) {
+        try {
+          if (audio.paused && isFinite(audio.duration) && audio.duration > 1) {
+            audio.currentTime = Math.min(startSec, audio.duration - 1);
+          }
+        } catch (_) {}
+        if (fromGesture && audio.paused) {
+          audio.muted = isMuted;
+          audio.play()
+            .then(() => { isPlaying = true; startFadeIn(); syncPlayerUI(); })
+            .catch(() => { isPlaying = false; syncPlayerUI(); });
+        } else {
+          syncPlayerUI();
+        }
+        return;
+      }
+
+      trackFailed = false;
+      pendingStartTime = startSec;
+      audio.src = song.src;
+      audio.loop = true;
+      audio.muted = isMuted;
+
+      if (fromGesture) {
+        audio.play()
+          .then(() => { isPlaying = true; startFadeIn(); syncPlayerUI(); })
+          .catch(() => { isPlaying = false; syncPlayerUI(); });
+      } else {
+        isPlaying = false;
+        syncPlayerUI();
+      }
+    }
+
+    function togglePlayPause() {
+      const song = PAGES[current] && PAGES[current].song;
+      if (!song || !song.src) return;
+
+      if (trackFailed) {
+        trackFailed = false;
+        pendingStartTime = Number(song.startTime) || 0;
+        audio.src = song.src;
+      }
+      if (audio.paused) {
+        audio.muted = isMuted;
+        audio.play()
+          .then(() => { isPlaying = true; startFadeIn(); syncPlayerUI(); })
+          .catch(() => { isPlaying = false; syncPlayerUI(); });
+      } else {
+        audio.pause();
+        isPlaying = false;
+        syncPlayerUI();
+      }
+    }
+
+    function syncPlayerUI() {
+      bookEl.querySelectorAll(".music-card").forEach(card => {
+        const idx = Number(card.dataset.playerPage);
+        const song = (PAGES[idx] && PAGES[idx].song) || {};
+        const btn = card.querySelector('[data-role="toggle"]');
+        const vinyl = card.querySelector('[data-role="vinyl"]');
+        const artistEl = card.querySelector('[data-role="artist"]');
+        const seek = card.querySelector('[data-role="seek"]');
+        const curEl = card.querySelector('[data-role="cur"]');
+        const durEl = card.querySelector('[data-role="dur"]');
+
+        const active = idx === current && !audio.paused && isPlaying && !trackFailed;
+        btn.innerHTML = active ? ICON_PAUSE : ICON_PLAY;
+        vinyl.classList.toggle("spin", active);
+
+        if (idx === current && trackFailed) {
+          const fname = (song.src || "").split("/").pop();
+          artistEl.textContent = `Upload assets/${fname} to play`;
+        } else {
+          artistEl.textContent = song.artist || "";
+        }
+
+        if (idx === current && !trackFailed && isFinite(audio.duration) && audio.duration > 0) {
+          durEl.textContent = fmtTime(audio.duration);
+          if (!isScrubbing) {
+            curEl.textContent = fmtTime(audio.currentTime);
+            seek.value = String((audio.currentTime / audio.duration) * 100);
+          }
+        } else if (idx !== current) {
+          curEl.textContent = "0:00";
+          seek.value = "0";
+        }
+      });
+    }
+
+    audio.addEventListener("loadedmetadata", () => {
+      if (pendingStartTime > 0 && isFinite(audio.duration) && audio.duration > 1) {
+        try {
+          audio.currentTime = Math.min(pendingStartTime, audio.duration - 1);
+        } catch (_) {}
+        pendingStartTime = 0;
+      }
+      syncPlayerUI();
+    });
+    audio.addEventListener("timeupdate", syncPlayerUI);
+    audio.addEventListener("play", () => { isPlaying = true; syncPlayerUI(); });
+    audio.addEventListener("pause", () => { isPlaying = false; syncPlayerUI(); });
+    audio.addEventListener("error", () => {
+      if (!activeSrc) return;
+      trackFailed = true;
+      isPlaying = false;
+      syncPlayerUI();
+    });
+
+    muteBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      audio.muted = isMuted;
+      muteIcon.innerHTML = isMuted ? ICON_VOL_OFF : ICON_VOL_ON;
+    });
+
+    /* ---------------- PAGE FLIP ENGINE ---------------- */
+    function syncVideos(activeIdx) {
+      leaves.forEach((leaf, i) => {
+        leaf.querySelectorAll("video").forEach(v => {
+          if (v.dataset.failed) return;
+          if (i === activeIdx) v.play().catch(() => {});
+          else v.pause();
+        });
+      });
+    }
+
+    function updateHUD() {
+      const lastIdx = PAGES.length - 1;
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === lastIdx;
+
+      prevBtn.textContent = current === 1 ? "← Cover" : "← Prev";
+      nextBtn.textContent = current === 0 ? "Open Book →" : "Next →";
+      nextBtn.classList.toggle("primary", current === 0);
+
+      pageCounter.textContent = current === 0
+        ? "Cover"
+        : `Page ${current} / ${lastIdx}`;
+
+      progressFill.style.width = `${(current / Math.max(1, lastIdx)) * 100}%`;
+
+      hintText.textContent = current === 0
+        ? "Tap the cover or swipe left to open"
+        : current === lastIdx
+          ? "Swipe right to go back"
+          : "Swipe pages like a real book";
+    }
+
+    function settleLeafZ(idx) {
+      const leaf = leaves[idx];
+      if (!leaf) return;
+      clearTimeout(zTimers[idx]);
+      leaf.style.zIndex = idx < current ? String(idx + 1) : String(PAGES.length - idx);
+    }
+
+    function goToPage(targetIdx, fromUserGesture = true) {
+      const nextIdx = Math.max(0, Math.min(PAGES.length - 1, targetIdx));
+      if (nextIdx === current) {
+        updateAllStatic();
+        return;
+      }
+
+      const prevIdx = current;
+      const isMulti = Math.abs(nextIdx - prevIdx) > 1;
+      current = nextIdx;
+
+      if (fromUserGesture) playRustle();
+
+      leaves.forEach((leaf, i) => {
+        clearTimeout(zTimers[i]);
+        leaf.classList.remove("dragging", "is-current");
+        leaf.style.transform = "";
+        leaf.style.transitionDelay = "0ms";
+        const shade = leaf.querySelector(".fold-shade");
+        if (shade) shade.style.opacity = "0";
+
+        if (i < current) leaf.classList.add("flipped");
+        else leaf.classList.remove("flipped");
+
+        if (isMulti && ((nextIdx < prevIdx && i >= nextIdx && i < prevIdx) || (nextIdx > prevIdx && i >= prevIdx && i < nextIdx))) {
+          const step = nextIdx < prevIdx ? (prevIdx - 1 - i) : (i - prevIdx);
+          leaf.style.zIndex = String(PAGES.length + 10 - step);
+          leaf.style.transitionDelay = `${Math.min(step * 55, 220)}ms`;
+          zTimers[i] = setTimeout(() => {
+            leaf.style.transitionDelay = "0ms";
+            settleLeafZ(i);
+          }, 760 + step * 55);
+        } else if ((nextIdx > prevIdx && i === prevIdx) || (nextIdx < prevIdx && i === nextIdx)) {
+          leaf.style.zIndex = String(PAGES.length + 10);
+          zTimers[i] = setTimeout(() => settleLeafZ(i), 720);
+        } else {
+          settleLeafZ(i);
+        }
+      });
+
+      leaves[current].classList.add("is-current");
+      syncVideos(current);
+      updateHUD();
+      loadAndPlayTrack(current, fromUserGesture);
+    }
+
+    function updateAllStatic() {
+      leaves.forEach((leaf, i) => {
+        leaf.classList.remove("dragging", "is-current");
+        leaf.style.transform = "";
+        const shade = leaf.querySelector(".fold-shade");
+        if (shade) shade.style.opacity = "0";
+        if (i < current) leaf.classList.add("flipped");
+        else leaf.classList.remove("flipped");
+        settleLeafZ(i);
+      });
+      if (leaves[current]) leaves[current].classList.add("is-current");
+      syncVideos(current);
+      updateHUD();
+      syncPlayerUI();
+    }
+
+    prevBtn.addEventListener("click", () => { unlockAudio(); goToPage(current - 1, true); });
+    nextBtn.addEventListener("click", () => { unlockAudio(); goToPage(current + 1, true); });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { unlockAudio(); goToPage(current + 1, true); }
+      if (e.key === "ArrowLeft")  { unlockAudio(); goToPage(current - 1, true); }
+    });
+
+    /* Finger-tracked 3D swipe + tap-to-open on cover */
+    let drag = null;
+
+    bookFrameEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest("button, a, input, video, [data-no-flip]")) return;
+      drag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startT: Date.now(),
+        dx: 0,
+        dy: 0,
+        lock: null,
+        dir: null,
+        leaf: null,
+        shade: null,
+        rubber: false,
+        width: Math.max(220, bookFrameEl.clientWidth)
+      };
+    });
+
+    bookFrameEl.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      drag.dx = dx;
+      drag.dy = dy;
+
+      if (!drag.lock) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          drag.lock = "v";
+          return;
+        }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          drag.lock = "h";
+          if (dx < 0) {
+            drag.dir = "next";
+            drag.rubber = current >= PAGES.length - 1;
+            drag.leaf = leaves[current];
+          } else {
+            drag.dir = "prev";
+            drag.rubber = current <= 0;
+            drag.leaf = current <= 0 ? leaves[0] : leaves[current - 1];
+          }
+          if (drag.leaf) {
+            clearTimeout(zTimers[Number(drag.leaf.dataset.index)]);
+            drag.leaf.classList.add("dragging");
+            drag.leaf.style.zIndex = String(PAGES.length + 12);
+            drag.shade = drag.leaf.querySelector(".fold-shade");
+          }
+          try { bookFrameEl.setPointerCapture(e.pointerId); } catch (_) {}
+        } else {
+          return;
+        }
+      }
+
+      if (drag.lock !== "h" || !drag.leaf) return;
+      e.preventDefault();
+
+      if (drag.rubber) {
+        const tilt = Math.max(-10, Math.min(10, (dx / drag.width) * 14));
+        drag.leaf.style.transform = `rotateY(${tilt}deg)`;
+        if (drag.shade) drag.shade.style.opacity = "0";
+        return;
+      }
+
+      if (drag.dir === "next") {
+        const p = Math.max(0, Math.min(1, -dx / drag.width));
+        drag.leaf.style.transform = `rotateY(${-p * 180}deg)`;
+        if (drag.shade) drag.shade.style.opacity = String(Math.sin(p * Math.PI) * 0.48);
+      } else {
+        const p = Math.max(0, Math.min(1, dx / drag.width));
+        drag.leaf.style.transform = `rotateY(${-180 + p * 180}deg)`;
+        if (drag.shade) drag.shade.style.opacity = String(Math.sin(p * Math.PI) * 0.48);
+      }
+    });
+
+    function endDrag(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag;
+      drag = null;
+
+      /* Quick tap on the cover opens Page 1 immediately (preserves iOS autoplay gesture) */
+      if (!d.lock && Math.abs(d.dx) < 10 && Math.abs(d.dy) < 10 && current === 0) {
+        unlockAudio();
+        goToPage(1, true);
+        return;
+      }
+
+      if (d.lock !== "h" || !d.leaf) return;
+
+      const dt = Math.max(1, Date.now() - d.startT);
+      const vx = d.dx / dt;
+      const shouldFlip = !d.rubber && (
+        (d.dir === "next" && (-d.dx > d.width * 0.18 || vx < -0.35)) ||
+        (d.dir === "prev" && (d.dx > d.width * 0.18 || vx > 0.35))
+      );
+
+      unlockAudio();
+      d.leaf.classList.remove("dragging");
+
+      if (shouldFlip) {
+        goToPage(d.dir === "next" ? current + 1 : current - 1, true);
+      } else {
+        const idx = Number(d.leaf.dataset.index);
+        d.leaf.style.transform = "";
+        if (d.shade) d.shade.style.opacity = "0";
+        zTimers[idx] = setTimeout(() => settleLeafZ(idx), 700);
+      }
+    }
+
+    bookFrameEl.addEventListener("pointerup", endDrag);
+    bookFrameEl.addEventListener("pointercancel", endDrag);
+
+    /* Init */
+    renderAmbient();
+    renderBook();
+    updateAllStatic();
+  </script>
+</body>
+</html>
